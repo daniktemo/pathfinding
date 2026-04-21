@@ -1,4 +1,3 @@
-import random
 import time
 import lib
 
@@ -16,10 +15,24 @@ board = [
     '_', '_', '_', '_', '_', '_', '_', '_'
 ]
 
+def main(debug_mode: str = "") -> None:
+    if debug_mode == "board_gen":
+        test_run = lib.Test()
+        test_run.test_board_generation()
+        return
 
-def main():
-    try:
-        lib.generate_board(board, True, {'0': 1, '1': 1, 'b': 10})
-        moves: list[lib.Move] = lib.find_path(board, 10)
-    except Exception as e:
-        print(e)
+    if debug_mode == "pathfinding":
+        test_run = lib.Test()
+        test_run.test_pathfinding()
+        return
+
+    while True:
+        try:
+            lib.generate_board(board, True, {'0': 1, '1': 1, 'b': 10})
+            moves: list[lib.Move] = lib.find_path(board, 10)
+            for move in moves:
+                print(move)
+        except Exception as e:
+            print(e)
+
+main("board_gen")
