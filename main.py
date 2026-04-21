@@ -16,10 +16,10 @@ board = [
     '_', '_', '_', '_', '_', '_', '_', '_'
 ]
 
-# Randomly chooses starting and finishing positions and 
-# positions of the obstacles
-def generate_board(board: list[str], obstacles: bool = True):
-    pass
 
 def main():
-    pass
+    try:
+        lib.generate_board(board, True, {'0': 1, '1': 1, 'b': 10})
+        moves: list[lib.Move] = lib.find_path(board, 10)
+    except Exception as e:
+        print(e)
