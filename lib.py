@@ -1,11 +1,34 @@
 import random
-from enum import Enum
 
-class Move(Enum):
-    Up = [0, -1],
-    Down = [0, 1],
-    Left = [-1, 0],
-    Right = [1, 0]
+# Class that connects the board and its parameters
+class Board:
+    def __init__(self, board: list[str], length: int, width: int) -> None:
+        self.plan = board
+        self.length = length # x-accis
+        self.width = width   # y-accis
+
+    def __str__(self) -> str:
+        result: str = ""
+        for y in range(self.width):
+            result += ' '.join(self.plan[y * self.length : (y+1) * self.length])
+            result += '\n'
+        return result
+
+class Position:
+    def __init__(self, posX: int, posY: int) -> None:
+        self.x = posX
+        self.y = posY
+
+    def __eq__(self, other) -> bool:
+        if self.x == other.x and self.y == other.y:
+            return True
+        else:
+            return False
+
+class Move:
+    def __init__(self, start_pos: Position, end_pos: Position):
+        self.fromX, self.fromY = start_pos.x, start_pos.y
+        self.toX, self.toY = end_pos.x, end_pos.y
 
 # Randomly chooses starting and finishing positions and
 # positions of the obstacles
@@ -16,7 +39,7 @@ def generate_board(board: list[str], spawn_obstacles: bool = True, obstacles: di
 
     # Going throug the dictionary and placing each obstacle
     for obstacle, amount in obstacles.items():
-        if obstacle == '0' or obstacle == '1':
+        if obstacle in ['0', '1']:
             for _ in range(amount):
                 pos = random.randint(0, len(board) - 1)
                 # rerolling position untill it is empty
@@ -24,7 +47,7 @@ def generate_board(board: list[str], spawn_obstacles: bool = True, obstacles: di
                     pos = random.randint(0, len(board) - 1)
                 board[pos] = obstacle
 
-        elif (obstacle != '0' or obstacle != '1') and spawn_obstacles:
+        elif (obstacle not in ['0', '1']) and spawn_obstacles:
             for _ in range(amount):
                 pos = random.randint(0, len(board) - 1)
                 # rerolling position untill it is empty
@@ -32,12 +55,62 @@ def generate_board(board: list[str], spawn_obstacles: bool = True, obstacles: di
                     pos = random.randint(0, len(board) - 1)
                 board[pos] = obstacle
 
-# Takes board and amount of move tokens and returns a list of moves
-# needed to reach targer. Uses dfs ot reach the taget.
-# moves <= tokens
-def find_path(board: list[str], tokens: int) -> list[Move]:
+# Finds all possible moves
+def find_all_moves(board: Board, curr_pos: Position) -> list[Move]:
     moves: list[Move] = []
+
+    if curr_pos.x - 1 >= 0 and board.plan[curr_pos.y * board.length + curr_pos.x - 1] in ['_', '1']:
+        moves.append(Move(curr_pos, Position(curr_pos.x - 1, curr_pos.y)))
+    if curr_pos.x + 1 < board.length and board.plan[curr_pos.y * board.length + curr_pos.x + 1] in ['_', '1']:
+        moves.append(Move(curr_pos, Position(curr_pos.x + 1, curr_pos.y)))
+    if curr_pos.y - 1 >= 0 and board.plan[(curr_pos.y - 1) * board.length + curr_pos.x] in ['_', '1']:
+        moves.append(Move(curr_pos, Position(curr_pos.x, curr_pos.y - 1)))
+    if curr_pos.y + 1 < board.width and board.plan[(curr_pos.y + 1) * board.length + curr_pos.x] in ['_', '1']:
+        moves.append(Move(curr_pos, Position(curr_pos.x, curr_pos.y + 1)))
+
     return moves
+
+# Takes board and amount of move tokens and returns a list of
+# moves needed to reach targer. Uses dfs ot reach the taget.
+# moves <= tokens
+def find_path(board: Board, tokens: int) -> list[Move]:
+    # Locating starting end finishing positions
+    start_pos: Position = Position(0, 0)
+    end_pos: Position = Position(0, 0)
+    for i in range(len(board.plan)):
+        if board.plan[i] == '0':
+            start_pos.x = i % board.length
+            start_pos.y = i // board.length
+
+        if board.plan[i] == '1':
+            end_pos.x = i % board.length
+            end_pos.y = i // board.length
+
+    # BFS scans the board and finds the move
+    queue: list[Position] = [start_pos]
+    visited: list = [(start_pos.x, start_pos.y)] # Storing visited squares to not visit them twice
+    parent = {}                                  # Storing "parents" of the moves. Needed to find full path
+    while queue:
+        curr_pos: Position = queue.pop(0)
+        if curr_pos == end_pos:
+            break
+        moves: list[Move] = find_all_moves(board, curr_pos)
+        for move in moves:
+            if (move.toX, move.toY) not in visited:
+                visited.append((move.toX, move.toY))
+                parent[(move.toX, move.toY)] = curr_pos
+                queue.append(Position(move.toX, move.toY))
+
+    # Gaining actual path
+    correct_moves: list[Move] = []
+    curr_pos = end_pos
+    while curr_pos != start_pos:
+        prev_pos = parent[(curr_pos.x, curr_pos.y)]
+        correct_moves.append(Move(prev_pos, curr_pos))
+        curr_pos = prev_pos
+
+    correct_moves.reverse()
+    return correct_moves
 
 class Test:
     def __init__(self):
@@ -104,4 +177,17 @@ class Test:
             print(e)
 
     def test_pathfinding(self) -> None:
-        pass
+        print("Test 1: obtaining correct moves\n result:")
+        board1 = Board(board=[
+            '0', '_', '_',
+            'b', 'b', '_',
+            '_', '_', '_',
+            '1', 'b', '_',
+            '_', '1', '_',
+        ], length=3, width=5)
+        moves = find_path(board1, 10)
+
+        for move in moves[1:]:
+            board1.plan[move.fromY * board1.length + move.fromX] = 'x'
+
+        print(board1)
